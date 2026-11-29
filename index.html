@@ -36,7 +36,7 @@
     <!-- ==================== AUTHENTICATION SCREEN (NO TOP HEADER BAR) ==================== -->
     <div id="auth-screen" class="min-h-screen flex flex-col lg:flex-row bg-slate-950 text-white">
         <!-- Left Branding Panel -->
-        <div class="lg:w-1/2 p-8 lg:p-16 flex flex-col justify-between bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800">
+        <!-- <div class="lg:w-1/2 p-8 lg:p-16 flex flex-col justify-between bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800">
             <div>
                 <div class="flex items-center gap-3 mb-10">
                     <div class="w-11 h-11 rounded-2xl bg-indigo-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
@@ -71,7 +71,7 @@
                 <span>Pockit Personal Finance (₹ INR)</span>
                 <span>Auto-Synced Monthly Timeline</span>
             </div>
-        </div>
+        </div> -->
 
         <!-- Right Auth Form Panel -->
         <div class="relative lg:w-1/2 p-8 lg:p-16 flex items-center justify-center bg-slate-50 text-slate-900">
@@ -80,7 +80,7 @@
             </button>
             <div class="w-full max-w-md bg-white p-8 rounded-3xl shadow-xl border border-slate-200/80">
                 <!-- Instant Demo Banner -->
-                <div class="mb-6 p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
+                <!-- <div class="mb-6 p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
                     <div>
                         <h3 class="font-display font-bold text-sm text-indigo-950">Explore Pockit Instantly</h3>
                         <p class="text-xs text-indigo-700 mt-0.5">Load Salary & Business accounts with multi-month history, % allocations, and wishlist goals.</p>
@@ -89,11 +89,11 @@
                         <i data-lucide="sparkles" class="w-4 h-4"></i>
                         Instant Demo Login (Pre-filled ₹ Data)
                     </button>
-                </div>
+                </div> -->
 
                 <div class="relative flex py-2 items-center mb-6">
                     <div class="flex-grow border-t border-slate-200"></div>
-                    <span class="flex-shrink mx-4 text-xs font-medium uppercase tracking-wider text-slate-400">Or Sign In / Create Account</span>
+                    <span class="flex-shrink mx-4 text-xs font-medium uppercase tracking-wider text-slate-400">Sign In / Create Account</span>
                     <div class="flex-grow border-t border-slate-200"></div>
                 </div>
 
@@ -128,12 +128,12 @@
     <div id="app-shell" class="hidden min-h-screen flex flex-col">
         
         <!-- Top Navigation Bar -->
-        <header class="sticky top-0 z-30 bg-slate-950 text-white border-b border-slate-800">
+        <header class="bg-slate-950 text-white border-b border-slate-800">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex flex-wrap items-center justify-between py-3 gap-3">
+                <div class="flex flex-wrap items-center justify-between py-3 gap-x-3 gap-y-2">
                     
                     <!-- Brand & Main View Tabs -->
-                    <div class="flex items-center gap-6">
+                    <div class="flex min-w-0 flex-wrap items-center gap-2 sm:gap-6">
                         <div class="flex items-center gap-2.5">
                             <div class="w-9 h-9 rounded-xl bg-indigo-500 flex items-center justify-center shadow-md shadow-indigo-500/20">
                                 <i data-lucide="wallet-cards" class="w-5 h-5 text-white"></i>
@@ -143,11 +143,11 @@
 
                         <!-- Navigation Menu: Dashboard vs Goals -->
                         <nav class="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800">
-                            <button id="nav-dashboard" onclick="switchView('dashboard')" class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white shadow-sm transition cursor-pointer">
+                            <button id="nav-dashboard" onclick="switchView('dashboard')" class="flex items-center gap-2 px-2 sm:px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white shadow-sm transition cursor-pointer">
                                 <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
                                 <span>Dashboard</span>
                             </button>
-                            <button id="nav-goals" onclick="switchView('goals')" class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white transition cursor-pointer">
+                            <button id="nav-goals" onclick="switchView('goals')" class="flex items-center gap-2 px-2 sm:px-4 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white transition cursor-pointer">
                                 <i data-lucide="target" class="w-4 h-4"></i>
                                 <span>Goals</span>
                                 <span id="nav-goals-badge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-800 text-indigo-300 font-bold">0</span>
@@ -160,7 +160,7 @@
                         <!-- Account Selector Pill -->
                         <div class="flex items-center bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5">
                             <i data-lucide="wallet" class="w-4 h-4 text-emerald-400 mr-2 shrink-0"></i>
-                            <select id="global-account-select" onchange="handleAccountChange(this.value)" class="bg-transparent text-sm font-semibold text-white focus:outline-none pr-2 cursor-pointer">
+                            <select id="global-account-select" onchange="handleAccountChange(this.value)" class="min-w-0 max-w-[180px] bg-transparent text-sm font-semibold text-white focus:outline-none pr-2 cursor-pointer">
                                 <!-- Populated dynamically -->
                             </select>
                             <button onclick="openModal('modal-new-account')" title="Add New Income Account" class="ml-1 p-1 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white transition cursor-pointer">
