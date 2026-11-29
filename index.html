@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b1120">
+    <link rel="icon" type="image/svg+xml" href="/src/assets/pockit-mark.svg">
+    <link rel="stylesheet" href="/src/styles.css">
+    <title>Pockit — Smart Multi-Account Personal Finance & Goals</title>
+    <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Custom Confirmation Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="p-2.5 bg-amber-50 rounded-xl">
+                    <i data-lucide="alert-circle" class="w-6 h-6"></i>
+                </div>
+                <h3 id="confirm-title" class="font-display font-bold text-lg text-slate-900">Confirm Action</h3>
+            </div>
+            <p id="confirm-message" class="text-slate-600 text-sm leading-relaxed mb-6">Are you sure you want to proceed?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancel</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition cursor-pointer">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== AUTHENTICATION SCREEN (NO TOP HEADER BAR) ==================== -->
+    <div id="auth-screen" class="min-h-screen flex flex-col lg:flex-row bg-slate-950 text-white">
+        <!-- Left Branding Panel -->
+        <div class="lg:w-1/2 p-8 lg:p-16 flex flex-col justify-between bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800">
+            <div>
+                <div class="flex items-center gap-3 mb-10">
+                    <div class="w-11 h-11 rounded-2xl bg-indigo-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                        <i data-lucide="wallet-cards" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <span class="font-display font-extrabold text-2xl tracking-tight">Pockit</span>
+                </div>
+                <h1 class="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl leading-tight mb-6">
+                    Pocket-smart budgeting for every income stream.
+                </h1>
+                <p class="text-slate-300 text-base sm:text-lg max-w-lg leading-relaxed mb-8">
+                    Separate your Salary and Business cash flows, allocate monthly income percentages per category with instant visual alerts, track 50/30/20 benchmarks, and fund your wishlist goals.
+                </p>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg">
+                    <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                        <div class="flex items-center gap-2 text-emerald-400 font-semibold text-sm mb-1">
+                            <i data-lucide="percent" class="w-4 h-4"></i> % Income Guardrails
+                        </div>
+                        <p class="text-xs text-slate-400">Set monthly % limits per category—boxes turn orange near limit & red when exceeded.</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                        <div class="flex items-center gap-2 text-indigo-400 font-semibold text-sm mb-1">
+                            <i data-lucide="target" class="w-4 h-4"></i> Wishlist Goal Vaults
+                        </div>
+                        <p class="text-xs text-slate-400">Save progressively for big purchases with links, target dates & surplus sweeps.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mt-12 pt-6 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+                <span>Pockit Personal Finance (₹ INR)</span>
+                <span>Auto-Synced Monthly Timeline</span>
+            </div>
+        </div>
+
+        <!-- Right Auth Form Panel -->
+        <div class="relative lg:w-1/2 p-8 lg:p-16 flex items-center justify-center bg-slate-50 text-slate-900">
+            <button id="theme-toggle-auth" type="button" class="absolute top-5 right-5 p-2.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition cursor-pointer" aria-label="Switch to dark mode" title="Switch to dark mode">
+                <i data-lucide="moon" class="w-4 h-4"></i>
+            </button>
+            <div class="w-full max-w-md bg-white p-8 rounded-3xl shadow-xl border border-slate-200/80">
+                <!-- Instant Demo Banner -->
+                <div class="mb-6 p-4 rounded-2xl bg-indigo-50 border border-indigo-100">
+                    <div>
+                        <h3 class="font-display font-bold text-sm text-indigo-950">Explore Pockit Instantly</h3>
+                        <p class="text-xs text-indigo-700 mt-0.5">Load Salary & Business accounts with multi-month history, % allocations, and wishlist goals.</p>
+                    </div>
+                    <button id="demo-login-btn" type="button" class="mt-3 w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2 transition cursor-pointer">
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        Instant Demo Login (Pre-filled ₹ Data)
+                    </button>
+                </div>
+
+                <div class="relative flex py-2 items-center mb-6">
+                    <div class="flex-grow border-t border-slate-200"></div>
+                    <span class="flex-shrink mx-4 text-xs font-medium uppercase tracking-wider text-slate-400">Or Sign In / Create Account</span>
+                    <div class="flex-grow border-t border-slate-200"></div>
+                </div>
+
+                <!-- Auth Tabs -->
+                <div class="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl mb-6">
+                    <button id="tab-login" type="button" class="py-2 text-sm font-semibold rounded-lg bg-white text-slate-900 shadow-sm transition cursor-pointer">Log In</button>
+                    <button id="tab-signup" type="button" class="py-2 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">Sign Up</button>
+                </div>
+
+                <form id="auth-form" class="space-y-4">
+                    <div id="signup-name-field" class="hidden">
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Full Name</label>
+                        <input type="text" id="auth-name" placeholder="e.g. Aarav Sharma" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Email Address</label>
+                        <input type="email" id="auth-email" required placeholder="you@example.com" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Password</label>
+                        <input type="password" id="auth-password" required minlength="8" maxlength="72" placeholder="At least 8 characters" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
+                    </div>
+                    <button type="submit" id="auth-submit-btn" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-md transition cursor-pointer">
+                        Log In to Pockit
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APPLICATION SHELL (SHOWN ONLY AFTER LOGIN) ==================== -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col">
+        
+        <!-- Top Navigation Bar -->
+        <header class="sticky top-0 z-30 bg-slate-950 text-white border-b border-slate-800">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex flex-wrap items-center justify-between py-3 gap-3">
+                    
+                    <!-- Brand & Main View Tabs -->
+                    <div class="flex items-center gap-6">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-xl bg-indigo-500 flex items-center justify-center shadow-md shadow-indigo-500/20">
+                                <i data-lucide="wallet-cards" class="w-5 h-5 text-white"></i>
+                            </div>
+                            <span class="font-display font-extrabold text-xl tracking-tight">Pockit</span>
+                        </div>
+
+                        <!-- Navigation Menu: Dashboard vs Goals -->
+                        <nav class="flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800">
+                            <button id="nav-dashboard" onclick="switchView('dashboard')" class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-indigo-600 text-white shadow-sm transition cursor-pointer">
+                                <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                                <span>Dashboard</span>
+                            </button>
+                            <button id="nav-goals" onclick="switchView('goals')" class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-slate-300 hover:text-white transition cursor-pointer">
+                                <i data-lucide="target" class="w-4 h-4"></i>
+                                <span>Goals</span>
+                                <span id="nav-goals-badge" class="ml-1 px-1.5 py-0.5 text-[10px] rounded-full bg-slate-800 text-indigo-300 font-bold">0</span>
+                            </button>
+                        </nav>
+                    </div>
+
+                    <!-- Global Account Switcher & User Profile -->
+                    <div class="flex items-center gap-3 flex-wrap">
+                        <!-- Account Selector Pill -->
+                        <div class="flex items-center bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-1.5">
+                            <i data-lucide="wallet" class="w-4 h-4 text-emerald-400 mr-2 shrink-0"></i>
+                            <select id="global-account-select" onchange="handleAccountChange(this.value)" class="bg-transparent text-sm font-semibold text-white focus:outline-none pr-2 cursor-pointer">
+                                <!-- Populated dynamically -->
+                            </select>
+                            <button onclick="openModal('modal-new-account')" title="Add New Income Account" class="ml-1 p-1 rounded-lg bg-slate-800 hover:bg-indigo-600 text-slate-300 hover:text-white transition cursor-pointer">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+
+                        <button id="theme-toggle-app" type="button" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-800 transition cursor-pointer" aria-label="Switch to dark mode" title="Switch to dark mode">
+                            <i data-lucide="moon" class="w-4 h-4"></i>
+                        </button>
+
+                        <!-- User Profile & Logout -->
+                        <div class="flex items-center gap-2.5 pl-2 border-l border-slate-800">
+                            <div class="hidden sm:block text-right">
+                                <div id="user-display-name" class="text-xs font-semibold text-white">User</div>
+                                <div id="user-display-email" class="text-[11px] text-slate-400">user@example.com</div>
+                            </div>
+                            <button onclick="handleLogout()" title="Logout" class="p-2 rounded-xl bg-slate-900 hover:bg-rose-950/80 text-slate-400 hover:text-rose-400 border border-slate-800 transition cursor-pointer">
+                                <i data-lucide="log-out" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- ==================== DASHBOARD VIEW ==================== -->
+        <main id="view-dashboard" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            
+            <!-- Top Control Strip: Auto-Detected Month Dropdown & Action Toolbar (No Add Month Button) -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div class="flex items-center gap-3 flex-wrap">
+                    <div class="flex items-center gap-2 bg-slate-100 px-3.5 py-2 rounded-xl border border-slate-200">
+                        <i data-lucide="calendar" class="w-4 h-4 text-indigo-600"></i>
+                        <span class="text-xs font-semibold text-slate-500 uppercase">Month:</span>
+                        <select id="month-selector" onchange="handleMonthChange(this.value)" class="bg-transparent text-sm font-bold text-slate-900 focus:outline-none cursor-pointer">
+                            <!-- Automatically populated from account creation month to current system month -->
+                        </select>
+                    </div>
+                    <span id="account-mode-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                        Single Account Mode
+                    </span>
+                </div>
+
+                <!-- Action Buttons -->
+                <div id="dashboard-action-buttons" class="flex items-center gap-2 flex-wrap">
+                    <button onclick="copyRecurringFromPreviousMonth()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+                        <i data-lucide="repeat" class="w-3.5 h-3.5 text-indigo-600"></i> Copy Recurring
+                    </button>
+                    <!-- <button onclick="openSweepSurplusModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 transition cursor-pointer">
+                        <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-emerald-600"></i> Sweep Surplus to Goals
+                    </button> -->
+                    <button onclick="exportMonthlyCSV()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+                        <i data-lucide="download" class="w-3.5 h-3.5 text-slate-600"></i> Export CSV
+                    </button>
+                    <button id="btn-add-section" onclick="openModal('modal-new-section')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer">
+                        <i data-lucide="folder-plus" class="w-3.5 h-3.5"></i> + Add Category
+                    </button>
+                </div>
+            </div>
+
+            <!-- KPI Summary Cards (4-Column Grid) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Monthly Income Card (With Edit Income + % Allocation Settings Button) -->
+                <div class="glass-card rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Monthly Income</span>
+                            <div class="p-2 rounded-xl bg-indigo-50 text-indigo-600">
+                                <i data-lucide="wallet" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2 flex-wrap">
+                            <span id="kpi-income" class="font-display font-extrabold text-2xl text-slate-900">₹0</span>
+                            <button id="btn-edit-income" onclick="openEditIncomeModal()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline cursor-pointer">Edit ₹</button>
+                        </div>
+                        <p id="kpi-income-sub" class="text-xs text-slate-500 mt-1">Active stream inflow</p>
+                    </div>
+                    <!-- Per-Month Percentage Allocation Settings Trigger -->
+                    <div id="income-allocation-trigger-wrap" class="mt-3 pt-2.5 border-t border-slate-100">
+                        <button onclick="openAllocationSettingsModal()" class="w-full py-1.5 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-between transition cursor-pointer">
+                            <span class="flex items-center gap-1.5">
+                                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+                                Category % Settings
+                            </span>
+                            <span id="kpi-allocated-pill" class="px-1.5 py-0.5 rounded bg-white text-[11px] font-extrabold text-indigo-700 shadow-2xs">0% set</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Total Spent Card -->
+                <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Spent</span>
+                            <div class="p-2 rounded-xl bg-rose-50 text-rose-600">
+                                <i data-lucide="trending-down" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2 flex-wrap">
+                            <span id="kpi-spent" class="font-display font-extrabold text-2xl text-slate-900">₹0</span>
+                            <span id="kpi-mom-badge" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">--</span>
+                        </div>
+                    </div>
+                    <p id="kpi-spent-sub" class="text-xs text-slate-500 mt-3 pt-2.5 border-t border-slate-100">Across 0 categories</p>
+                </div>
+
+                <!-- Remaining Balance & Safe Daily Allowance Card -->
+                <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Remaining Surplus</span>
+                            <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+                                <i data-lucide="piggy-bank" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="kpi-remaining" class="font-display font-extrabold text-2xl text-emerald-600">₹0</span>
+                        </div>
+                    </div>
+                    <p id="kpi-safe-daily-sub" class="text-xs font-medium text-slate-600 mt-3 pt-2.5 border-t border-slate-100">Safe daily spend: ₹0/day</p>
+                </div>
+
+                <!-- Savings Rate & Fixed Cost Ratio Card -->
+                <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Savings Rate</span>
+                            <div class="p-2 rounded-xl bg-amber-50 text-amber-600">
+                                <i data-lucide="percent" class="w-4 h-4"></i>
+                            </div>
+                        </div>
+                        <div class="flex items-baseline gap-2">
+                            <span id="kpi-savings-rate" class="font-display font-extrabold text-2xl text-slate-900">0%</span>
+                            <span id="kpi-savings-status" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Healthy</span>
+                        </div>
+                    </div>
+                    <p id="kpi-tax-sub" class="text-xs text-slate-500 mt-3 pt-2.5 border-t border-slate-100">Tax-deductible: ₹0</p>
+                </div>
+            </div>
+
+            <!-- Custom Budget Categories Grid -->
+            <div>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                    <h2 class="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
+                        <span>Custom Expense Categories</span>
+                        <span id="sections-count-pill" class="px-2 py-0.5 text-xs font-bold rounded-full bg-slate-200 text-slate-700">0</span>
+                    </h2>
+                    <div class="flex items-center gap-3 text-[11px] font-semibold">
+                        <span class="flex items-center gap-1 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> &lt;80% Safe</span>
+                        <span class="flex items-center gap-1 text-orange-700"><span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span> 80–100% Near Limit</span>
+                        <span class="flex items-center gap-1 text-red-700"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> &gt;100% Exceeded</span>
+                    </div>
+                </div>
+
+                <div id="sections-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <!-- Category Cards Rendered Dynamically (Turn Orange when >=80%, Red when >100%) -->
+                </div>
+            </div>
+
+            <!-- ==================== EXPANDED BUDGETING ANALYTICS SUITE ==================== -->
+            <div class="glass-card rounded-3xl p-6 space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
+                            <i data-lucide="bar-chart-3" class="w-5 h-5 text-indigo-600"></i>
+                            Analytics
+                        </h2>
+                        <!-- <p class="text-xs text-slate-500">Category percentage share, 50/30/20 rule benchmark, burn velocity, planned-vs-actual variance & multi-month cashflow</p> -->
+                    </div>
+                </div>
+
+                <!-- 1. Automated Smart Insights Row (4 Cards) -->
+                <div id="smart-insights-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <!-- 2. Primary Charts Row: Pie Chart with Direct Percentages + Month-over-Month Bar -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+                    <div class="lg:col-span-5 bg-slate-50/70 p-4 rounded-2xl border border-slate-200/70 flex flex-col">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-1 text-center">Expense Share by Category (%)</h3>
+                        <p class="text-[11px] text-slate-400 text-center mb-3">Exact % of total monthly spending shown on slices</p>
+                        <div class="relative flex-1 min-h-[260px] w-full">
+                            <canvas id="chart-category-pie"></canvas>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-7 bg-slate-50/70 p-4 rounded-2xl border border-slate-200/70 flex flex-col">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-1 text-center">Month-over-Month Category Comparison</h3>
+                        <p class="text-[11px] text-slate-400 text-center mb-3">Current selected month vs. previous month spending (₹)</p>
+                        <div class="relative flex-1 min-h-[260px] w-full">
+                            <canvas id="chart-mom-bar"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Advanced Budgeting Frameworks Row: 50/30/20 Rule Benchmark + Planned vs. Actual Variance -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- 50/30/20 Needs vs Wants vs Savings Benchmark -->
+                    <div class="lg:col-span-5 bg-slate-50/70 p-5 rounded-2xl border border-slate-200/70 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="font-display font-bold text-sm text-slate-900">50 / 30 / 20 Rule Benchmark</h3>
+                                <p class="text-[11px] text-slate-500">Actual income split vs. ideal financial rule</p>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">Framework</span>
+                        </div>
+                        <div id="rule-503020-container" class="space-y-3.5">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Planned (% Allocation) vs. Actual Variance Breakdown -->
+                    <div class="lg:col-span-7 bg-slate-50/70 p-5 rounded-2xl border border-slate-200/70 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <div>
+                                    <h3 class="font-display font-bold text-sm text-slate-900">Planned (% Budget) vs. Actual Spending Variance</h3>
+                                    <p class="text-[11px] text-slate-500">Tracks discipline against your monthly % category targets</p>
+                                </div>
+                                <button id="btn-inline-alloc-settings" onclick="openAllocationSettingsModal()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 underline cursor-pointer">Adjust % Targets</button>
+                            </div>
+                            <div id="planned-vs-actual-list" class="space-y-2.5 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+                                <!-- Populated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Multi-Month Income, Expense & Savings Rate Trend Chart -->
+                <div class="bg-slate-50/70 p-5 rounded-2xl border border-slate-200/70">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
+                        <div>
+                            <h3 class="font-display font-bold text-sm text-slate-900">Multi-Month Cashflow & Savings Trajectory</h3>
+                            <p class="text-[11px] text-slate-500">Historical monthly income vs. outflow across all tracked months since account creation</p>
+                        </div>
+                    </div>
+                    <div class="relative h-56 w-full">
+                        <canvas id="chart-cashflow-trend"></canvas>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- ==================== GOALS VIEW ==================== -->
+        <main id="view-goals" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+            
+            <!-- Goals Header Bar -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <div>
+                    <h1 class="font-display font-bold text-xl text-slate-900 flex items-center gap-2">
+                        <span>Wishlist & Savings Goals</span>
+                        <span id="goals-account-label" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100">Salary Account</span>
+                    </h1>
+                    <!-- <p class="text-xs text-slate-500 mt-0.5">Save progressively toward specific items with product links, target dates, and priority vaults.</p> -->
+                </div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <button id="btn-add-goal-section" onclick="openModal('modal-new-goal-section')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition cursor-pointer">
+                        <i data-lucide="folder-plus" class="w-4 h-4 text-indigo-600"></i> + Goal Section
+                    </button>
+                    <button id="btn-add-goal-item" onclick="openAddGoalModal()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i> + Add Wishlist Goal
+                    </button>
+                </div>
+            </div>
+
+            <!-- Goals Analytics Overview Panel -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Left KPI Metrics -->
+                <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                        <div>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Saved</span>
+                            <div id="goals-kpi-saved" class="font-display font-extrabold text-2xl text-emerald-600 mt-1">₹0</div>
+                        </div>
+                        <p id="goals-kpi-target-sub" class="text-xs text-slate-500 mt-3">of ₹0 total target</p>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                        <div>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Overall Completion</span>
+                            <div id="goals-kpi-percent" class="font-display font-extrabold text-2xl text-indigo-600 mt-1">0%</div>
+                        </div>
+                        <div class="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
+                            <div id="goals-kpi-bar" class="bg-indigo-600 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                        <div>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Remaining Needed</span>
+                            <div id="goals-kpi-remaining" class="font-display font-extrabold text-2xl text-slate-900 mt-1">₹0</div>
+                        </div>
+                        <p id="goals-kpi-count-sub" class="text-xs text-slate-500 mt-3">0 active goals</p>
+                    </div>
+                </div>
+
+                <!-- Right Goal Section Allocation Chart -->
+                <div class="lg:col-span-5 glass-card rounded-2xl p-4 flex items-center gap-4">
+                    <div class="w-36 h-36 shrink-0 relative">
+                        <canvas id="chart-goals-allocation"></canvas>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 class="font-display font-bold text-sm text-slate-900 mb-1">Goal Vault Allocation (%)</h3>
+                        <!-- <p class="text-xs text-slate-500 mb-2">Target value distribution across your goal sections.</p> -->
+                        <div id="goals-legend-list" class="space-y-1 max-h-24 overflow-y-auto custom-scrollbar text-xs">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Goal Sections & Item Cards -->
+            <div id="goal-sections-container" class="space-y-6">
+                <!-- Populated dynamically -->
+            </div>
+
+            <!-- Completed / Purchased Goals Archive -->
+            <div id="completed-goals-wrapper" class="hidden pt-4 border-t border-slate-200">
+                <h2 class="font-display font-bold text-base text-slate-700 mb-3 flex items-center gap-2">
+                    <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600"></i>
+                    Purchased & Completed Goals Archive
+                </h2>
+                <div id="completed-goals-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- 1. Add New Income Account Modal -->
+    <div id="modal-new-account" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-bold text-lg text-slate-900">Create New Income Account</h3>
+                <button onclick="closeModal('modal-new-account')" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleCreateAccount(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Account Name</label>
+                    <input type="text" id="new-account-name" required placeholder="e.g. Freelance / Consulting, Rental Income" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Default Monthly Income (₹)</label>
+                    <input type="number" id="new-account-income" required min="0" step="100" placeholder="e.g. 50000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-new-account')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">Create Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Edit Monthly Income Modal -->
+    <div id="modal-edit-income" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-bold text-lg text-slate-900">Update Monthly Income</h3>
+                <button onclick="closeModal('modal-edit-income')" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleUpdateIncome(event)" class="space-y-4">
+                <div>
+                    <label id="edit-income-label" class="block text-xs font-semibold text-slate-700 uppercase mb-1">Income Amount (₹)</label>
+                    <input type="number" id="edit-income-input" required min="0" step="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-edit-income')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">Save Income</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. PER-MONTH CATEGORY PERCENTAGE ALLOCATION SETTINGS MODAL -->
+    <div id="modal-allocation-settings" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 animate-fade-in max-h-[90vh] flex flex-col">
+            <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+                <div>
+                    <h3 class="font-display font-bold text-lg text-slate-900 flex items-center gap-2">
+                        <i data-lucide="sliders-horizontal" class="w-5 h-5 text-indigo-600"></i>
+                        Monthly Category Budget Allocation (%)
+                    </h3>
+                    <p id="alloc-modal-subtitle" class="text-xs text-slate-500 mt-0.5">Set what % of monthly income you plan to spend per category. Boxes turn orange at 80% and red above 100%.</p>
+                </div>
+                <button onclick="closeModal('modal-allocation-settings')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+
+            <!-- Live Summary Bar -->
+            <div class="my-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div>
+                        <span class="text-slate-500">Monthly Income:</span>
+                        <span id="alloc-modal-income" class="font-display font-extrabold text-slate-900 ml-1">₹0</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span id="alloc-total-pct-badge" class="font-bold text-indigo-700">Allocated: 0% (₹0)</span>
+                        <span id="alloc-unallocated-badge" class="font-semibold text-emerald-700">Unallocated Savings: 100%</span>
+                    </div>
+                </div>
+                <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div id="alloc-summary-bar" class="h-full bg-indigo-600 rounded-full transition-all duration-200" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Category Percentage Rows -->
+            <form onsubmit="handleSaveAllocationSettings(event)" class="flex-1 flex flex-col min-h-0">
+                <div id="alloc-rows-container" class="flex-1 overflow-y-auto custom-scrollbar space-y-2.5 pr-1 py-1">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <div class="pt-4 mt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                    <button type="button" onclick="resetAllocationsToPreviousMonth()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Inherit Last Month's %
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="closeModal('modal-allocation-settings')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                        <button type="submit" class="px-5 py-2 rounded-xl text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm cursor-pointer">Save % Settings</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Add Custom Expense Category Modal -->
+    <div id="modal-new-section" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-bold text-lg text-slate-900">New Custom Expense Category</h3>
+                <button onclick="closeModal('modal-new-section')" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleCreateSection(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Category Name</label>
+                    <input type="text" id="new-section-name" required placeholder="e.g. Groceries, Health, Appliances, Clothes" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Planned % of Income</label>
+                        <input type="number" id="new-section-percent" min="0" max="100" step="0.5" value="10" placeholder="e.g. 15" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">50/30/20 Bucket</label>
+                        <select id="new-section-bucket" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="Needs">Needs (50%)</option>
+                            <option value="Wants" selected>Wants (30%)</option>
+                            <option value="Savings">Savings / Invest (20%)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Badge Color</label>
+                    <select id="new-section-color" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        <option value="#6366f1">Indigo</option>
+                        <option value="#10b981">Emerald Green</option>
+                        <option value="#f59e0b">Amber Gold</option>
+                        <option value="#ec4899">Pink Rose</option>
+                        <option value="#06b6d4">Cyan Blue</option>
+                        <option value="#8b5cf6">Violet</option>
+                    </select>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-new-section')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">Add Category</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. Add / Edit Expense Line Item Modal -->
+    <div id="modal-expense-item" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="modal-expense-title" class="font-display font-bold text-lg text-slate-900">Add Expense Item</h3>
+                <button onclick="closeModal('modal-expense-item')" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleSaveExpenseItem(event)" class="space-y-4">
+                <input type="hidden" id="expense-section-id">
+                <input type="hidden" id="expense-item-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">What did you spend on?</label>
+                    <input type="text" id="expense-name" required placeholder="e.g. Organic Vegetables, Netflix, Dental Checkup" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Amount (₹)</label>
+                        <input type="number" id="expense-amount" required min="1" step="1" placeholder="1250" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Date</label>
+                        <input type="date" id="expense-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+                <div class="space-y-2 pt-1">
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                        <input type="checkbox" id="expense-recurring" class="w-4 h-4 text-indigo-600 rounded">
+                        <div>
+                            <div class="text-xs font-semibold text-slate-800">Recurring Monthly Expense</div>
+                            <div class="text-[11px] text-slate-500">Auto-inherited into future months</div>
+                        </div>
+                    </label>
+                    <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-amber-50/60 border border-amber-200/80 cursor-pointer">
+                        <input type="checkbox" id="expense-tax" class="w-4 h-4 text-amber-600 rounded">
+                        <div>
+                            <div class="text-xs font-semibold text-amber-900">Tax Deductible / Business Write-Off</div>
+                            <div class="text-[11px] text-amber-700">Flag for year-end tax summary & CSV export</div>
+                        </div>
+                    </label>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-expense-item')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">Save Expense</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. Sweep Surplus to Goals Modal -->
+    <div id="modal-sweep-surplus" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-display font-bold text-lg text-slate-900">Sweep Surplus to Goal</h3>
+                <button onclick="closeModal('modal-sweep-surplus')" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-slate-600 mb-4">Transfer leftover budget surplus from this account directly into one of your active wishlist goals.</p>
+            <form onsubmit="handleSweepSurplus(event)" class="space-y-4">
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+                    <span class="text-xs font-semibold text-emerald-900">Available Surplus:</span>
+                    <span id="sweep-available-display" class="font-display font-bold text-base text-emerald-700">₹0</span>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Target Wishlist Goal</label>
+                    <select id="sweep-goal-select" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Amount to Transfer (₹)</label>
+                    <input type="number" id="sweep-amount-input" required min="1" step="1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-sweep-surplus')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">Transfer to Goal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 7. New Goal Section Modal -->
+    <div id="modal-new-goal-section" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-bold text-lg text-slate-900">New Goal Section</h3>
+                <button onclick="closeModal('modal-new-goal-section')" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleCreateGoalSection(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Goal Category / Section Name</label>
+                    <input type="text" id="new-goal-section-name" required placeholder="e.g. Home & Kitchen, Tech Upgrades, Travel" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-new-goal-section')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">Create Goal Section</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 8. Add Wishlist Goal Item Modal -->
+    <div id="modal-new-goal-item" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-bold text-lg text-slate-900">Add Wishlist Goal Item</h3>
+                <button onclick="closeModal('modal-new-goal-item')" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="handleCreateGoalItem(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Goal Section</label>
+                    <select id="goal-item-section-select" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Item / Goal Name</label>
+                    <input type="text" id="goal-item-name" required placeholder="e.g. Philips Digital Air Fryer HD9252" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Product Link URL (Optional)</label>
+                    <input type="url" id="goal-item-link" placeholder="https://www.amazon.in/..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Total Cost (₹)</label>
+                        <input type="number" id="goal-item-target" required min="1" step="1" placeholder="8000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Initial Saved (₹)</label>
+                        <input type="number" id="goal-item-saved" min="0" step="1" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Priority</label>
+                        <select id="goal-item-priority" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="High">High Priority</option>
+                            <option value="Medium" selected>Medium Priority</option>
+                            <option value="Low">Low Priority</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Target Date (Optional)</label>
+                        <input type="date" id="goal-item-date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-new-goal-item')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer">Save Wishlist Goal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 9. Goal Contribution History Modal -->
+    <div id="modal-goal-history" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 animate-fade-in">
+            <div class="flex items-center justify-between mb-3">
+                <h3 id="history-goal-title" class="font-display font-bold text-lg text-slate-900">Savings Log</h3>
+                <button onclick="closeModal('modal-goal-history')" class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="history-list-container" class="max-h-64 overflow-y-auto custom-scrollbar divide-y divide-slate-100 my-2">
+                <!-- Populated dynamically -->
+            </div>
+            <div class="flex justify-end pt-3">
+                <button onclick="closeModal('modal-goal-history')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slate-900 text-white cursor-pointer">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>
