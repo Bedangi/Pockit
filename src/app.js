@@ -349,7 +349,7 @@ function getChartTheme() {
             document.getElementById('auth-submit-btn').textContent = 'Create Pockit Account';
         });
 
-        document.getElementById('demo-login-btn').addEventListener('click', () => {
+        document.getElementById('demo-login-btn')?.addEventListener('click', () => {
             setAppState(getDemoSeedData({ name: 'Aarav Sharma', email: 'aarav.sharma@pockit.in' }));
             saveState();
             showAppShell();
