@@ -158,6 +158,7 @@ async function loadUserState(database, userId) {
   budgets.forEach(budget => {
     budgetState[budget.budgetKey] = {
       income: budget.income,
+      incomeEntries: Array.isArray(budget.incomeEntries) ? budget.incomeEntries : [],
       sections: budget.sections,
     };
   });
@@ -206,6 +207,40 @@ function validateState(state) {
   return accountIds;
 }
 
+function validateIncomeEntries(entries, month) {
+  if (entries === undefined) return [];
+  if (!Array.isArray(entries) || entries.length > 500) {
+    throw new HttpError(400, 'Monthly additional income entries are invalid.');
+  }
+
+  const ids = new Set();
+  return entries.map(entry => {
+    if (!entry || typeof entry !== 'object'
+      || typeof entry.id !== 'string' || !entry.id.trim() || ids.has(entry.id)
+      || typeof entry.source !== 'string' || !entry.source.trim()
+      || entry.source.trim().length > 120
+      || entry.id.length > 200
+      || !Number.isFinite(Number(entry.amount)) || Number(entry.amount) <= 0
+      || Number(entry.amount) > 1_000_000_000_000
+      || typeof entry.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)
+      || entry.date.slice(0, 7) !== month
+      || Number.isNaN(Date.parse(`${entry.date}T00:00:00.000Z`))
+      || new Date(`${entry.date}T00:00:00.000Z`).toISOString().slice(0, 10) !== entry.date
+      || (entry.note !== undefined && (typeof entry.note !== 'string' || entry.note.length > 1000))) {
+      throw new HttpError(400, 'Monthly additional income entries are invalid.');
+    }
+
+    ids.add(entry.id);
+    return {
+      id: entry.id,
+      source: entry.source.trim(),
+      amount: Number(entry.amount),
+      date: entry.date,
+      ...(entry.note ? { note: entry.note.trim() } : {}),
+    };
+  });
+}
+
 async function saveUserState(database, userId, state) {
   const accountIds = validateState(state);
   const accounts = database.collection('accounts');
@@ -226,6 +261,7 @@ async function saveUserState(database, userId, state) {
       accountId: match[1],
       month: match[2],
       income: Number.isFinite(Number(budget.income)) ? Number(budget.income) : 0,
+      incomeEntries: validateIncomeEntries(budget.incomeEntries, match[2]),
       sections: budget.sections,
       updatedAt: now,
     });

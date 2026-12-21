@@ -31,6 +31,15 @@ function getChartTheme() {
         let momBarChartInstance = null;
         let trendChartInstance = null;
         let goalsChartInstance = null;
+        let editingIncomeEntry = null;
+
+        function getBudgetIncome(budget) {
+            const regularIncome = Number(budget?.income) || 0;
+            const additionalIncome = Array.isArray(budget?.incomeEntries)
+                ? budget.incomeEntries.reduce((sum, entry) => sum + (Number(entry.amount) || 0), 0)
+                : 0;
+            return regularIncome + additionalIncome;
+        }
 
         // Realistic Pre-populated Demo Data anchored dynamically to current real-world date
         function getDemoSeedData(userObj) {
@@ -528,7 +537,7 @@ function getChartTheme() {
             appState.accounts.push({ id: newId, name, defaultIncome });
 
             getAvailableMonthsList().forEach(ym => {
-                appState.budgets[`${newId}_${ym}`] = { income: defaultIncome, sections: [] };
+                appState.budgets[`${newId}_${ym}`] = { income: defaultIncome, incomeEntries: [], sections: [] };
             });
 
             appState.goalSections[newId] = [
@@ -552,6 +561,24 @@ function getChartTheme() {
                 renderGoalsView();
             }
             lucide.createIcons();
+        }
+
+        function toggleAnalytics() {
+            const toggle = document.getElementById('analytics-toggle');
+            const content = document.getElementById('analytics-content');
+            const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+
+            toggle.setAttribute('aria-expanded', String(expanded));
+            content.classList.toggle('hidden', !expanded);
+            document.getElementById('analytics-chevron').classList.toggle('rotate-180', expanded);
+
+            if (expanded) {
+                requestAnimationFrame(() => {
+                    pieChartInstance?.resize();
+                    momBarChartInstance?.resize();
+                    trendChartInstance?.resize();
+                });
+            }
         }
 
         // -------------------- BUDGET DATA ACCESSORS (WITH AUTOMATIC % INHERITANCE) --------------------
@@ -593,6 +620,7 @@ function getChartTheme() {
 
                 appState.budgets[key] = {
                     income: prior ? prior.income : (acc ? acc.defaultIncome : 0),
+                    incomeEntries: [],
                     sections: inheritedSections
                 };
                 saveState();
@@ -603,21 +631,25 @@ function getChartTheme() {
         function getAggregatedBudgetForMonth(ym) {
             let totalIncome = 0;
             const mergedSections = [];
+            const incomeEntries = [];
 
             appState.accounts.forEach(acc => {
                 const b = getBudgetForAccountAndMonth(acc.id, ym);
                 totalIncome += Number(b.income) || 0;
+                (b.incomeEntries || []).forEach(entry => {
+                    incomeEntries.push({ ...entry, accountName: acc.name, accountId: acc.id });
+                });
                 b.sections.forEach(sec => {
                     mergedSections.push({
                         ...sec,
-                        accountIncome: Number(b.income) || 0,
+                        accountIncome: getBudgetIncome(b),
                         accountName: acc.name,
                         accountId: acc.id
                     });
                 });
             });
 
-            return { income: totalIncome, sections: mergedSections };
+            return { income: totalIncome, incomeEntries, sections: mergedSections };
         }
 
         // -------------------- DASHBOARD RENDERING & ANALYTICS --------------------
@@ -640,22 +672,25 @@ function getChartTheme() {
             const btnAddSection = document.getElementById('btn-add-section');
             const allocTriggerWrap = document.getElementById('income-allocation-trigger-wrap');
             const inlineAllocBtn = document.getElementById('btn-inline-alloc-settings');
+            const btnAddIncome = document.getElementById('btn-add-income');
 
             if (isAll) {
                 modeBadge.textContent = '🌐 Combined Aggregate View';
-                modeBadge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+                modeBadge.className = 'hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
                 btnEditIncome.classList.add('hidden');
                 btnAddSection.classList.add('hidden');
                 allocTriggerWrap.classList.add('hidden');
                 inlineAllocBtn.classList.add('hidden');
+                btnAddIncome.classList.add('hidden');
             } else {
                 const acc = appState.accounts.find(a => a.id === appState.selectedAccountId);
                 modeBadge.textContent = `Account: ${acc ? acc.name : ''}`;
-                modeBadge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100';
+                modeBadge.className = 'hidden px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-100';
                 btnEditIncome.classList.remove('hidden');
                 btnAddSection.classList.remove('hidden');
                 allocTriggerWrap.classList.remove('hidden');
                 inlineAllocBtn.classList.remove('hidden');
+                btnAddIncome.classList.remove('hidden');
             }
 
             // Compute Totals
@@ -685,7 +720,7 @@ function getChartTheme() {
                 });
             });
 
-            const income = Number(currentData.income) || 0;
+            const income = getBudgetIncome(currentData);
             const remaining = income - totalSpent;
             const savingsRate = income > 0 ? Math.round(((income - totalSpent) / income) * 100) : 0;
 
@@ -705,9 +740,55 @@ function getChartTheme() {
 
             // Update KPI Cards
             document.getElementById('kpi-income').textContent = formatINR(income);
-            document.getElementById('kpi-income-sub').textContent = isAll
-                ? `Combined across ${appState.accounts.length} accounts`
-                : `For ${formatMonthLabel(ym).replace(' (Current)', '')}`;
+            const incomeSubtitle = document.getElementById('kpi-income-sub');
+            incomeSubtitle.textContent = isAll ? `Combined across ${appState.accounts.length} accounts` : '';
+            incomeSubtitle.classList.toggle('hidden', !isAll);
+            const incomeEntries = Array.isArray(currentData.incomeEntries) ? currentData.incomeEntries : [];
+            const incomeSummary = document.getElementById('income-entries-summary');
+            incomeSummary.replaceChildren();
+            incomeEntries.forEach(entry => {
+                const row = document.createElement('div');
+                row.className = 'flex items-start justify-between gap-2 rounded-lg bg-slate-50/80 px-2.5 py-2';
+
+                const details = document.createElement('div');
+                details.className = 'min-w-0 text-[11px] text-slate-600';
+                const title = document.createElement('div');
+                title.className = 'font-semibold text-slate-700';
+                title.textContent = `${entry.accountName ? `${entry.accountName} • ` : ''}${entry.date} • ${entry.source}: ${formatINR(entry.amount)}`;
+                details.append(title);
+                if (entry.note) {
+                    const note = document.createElement('div');
+                    note.className = 'mt-0.5 truncate';
+                    note.textContent = entry.note;
+                    details.append(note);
+                }
+                row.append(details);
+
+                const entryAccountId = entry.accountId || appState.selectedAccountId;
+                if (entryAccountId !== 'ALL') {
+                    const actions = document.createElement('div');
+                    actions.className = 'flex shrink-0 items-center gap-1';
+                    const editButton = document.createElement('button');
+                    editButton.type = 'button';
+                    editButton.className = 'rounded p-1 text-slate-400 hover:text-indigo-600 cursor-pointer';
+                    editButton.setAttribute('aria-label', `Edit ${entry.source} income`);
+                    editButton.title = 'Edit income';
+                    editButton.innerHTML = '<i data-lucide="pencil" class="w-3.5 h-3.5"></i>';
+                    editButton.addEventListener('click', () => openEditIncomeEntryModal(entryAccountId, ym, entry.id));
+                    const deleteButton = document.createElement('button');
+                    deleteButton.type = 'button';
+                    deleteButton.className = 'rounded p-1 text-slate-400 hover:text-rose-600 cursor-pointer';
+                    deleteButton.setAttribute('aria-label', `Delete ${entry.source} income`);
+                    deleteButton.title = 'Delete income';
+                    deleteButton.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
+                    deleteButton.addEventListener('click', () => deleteIncomeEntry(entryAccountId, ym, entry.id));
+                    actions.append(editButton, deleteButton);
+                    row.append(actions);
+                }
+                incomeSummary.append(row);
+            });
+            incomeSummary.classList.toggle('hidden', incomeEntries.length === 0);
+            lucide.createIcons();
             document.getElementById('kpi-allocated-pill').textContent = `${totalAllocatedPct}% allocated`;
 
             document.getElementById('kpi-spent').textContent = formatINR(totalSpent);
@@ -739,29 +820,41 @@ function getChartTheme() {
                 ? `Safe daily allowance: ${formatINR(safeDailySpend)}/day (${remainingDays}d left)`
                 : `Month closed with ${remaining >= 0 ? 'surplus' : 'deficit'}`;
 
-            document.getElementById('kpi-savings-rate').textContent = `${savingsRate}%`;
-            const savStatus = document.getElementById('kpi-savings-status');
-            if (savingsRate >= 30) {
-                savStatus.textContent = 'Strong';
-                savStatus.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
-            } else if (savingsRate >= 10) {
-                savStatus.textContent = 'Moderate';
-                savStatus.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
-            } else {
-                savStatus.textContent = 'Tight';
-                savStatus.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700';
+            const savingsRateElement = document.getElementById('kpi-savings-rate');
+            if (savingsRateElement) {
+                savingsRateElement.textContent = `${savingsRate}%`;
+                const savStatus = document.getElementById('kpi-savings-status');
+                if (savingsRate >= 30) {
+                    savStatus.textContent = 'Strong';
+                    savStatus.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+                } else if (savingsRate >= 10) {
+                    savStatus.textContent = 'Moderate';
+                    savStatus.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
+                } else {
+                    savStatus.textContent = 'Tight';
+                    savStatus.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700';
+                }
+                document.getElementById('kpi-tax-sub').textContent = `Tax-deductible: ${formatINR(totalTaxDeductible)}`;
             }
-            document.getElementById('kpi-tax-sub').textContent = `Tax-deductible: ${formatINR(totalTaxDeductible)}`;
 
             // Render Custom Category Boxes (with Orange/Red threshold coloring)
             renderSectionsGrid(currentData.sections, prevData.sections, income, isAll);
 
             // Render Expanded Analytics Suite
-            renderSmartInsights(currentData, totalSpent, totalRecurringSpent, largestExpense, dailyBurnRate, projectedMonthEnd);
+            renderSmartInsights({ ...currentData, income }, totalSpent, totalRecurringSpent, largestExpense, dailyBurnRate, projectedMonthEnd);
             renderDashboardCharts(currentData.sections, prevData.sections, totalSpent);
             render503020Benchmark(currentData.sections, income, remaining);
             renderPlannedVsActualVariance(currentData.sections, income, isAll);
             renderCashflowTrendChart();
+        }
+
+        function toggleCollapsible(panelId, trigger) {
+            const panel = document.getElementById(panelId);
+            if (!panel) return;
+            const expanded = trigger.getAttribute('aria-expanded') === 'true';
+            panel.classList.toggle('hidden', expanded);
+            trigger.setAttribute('aria-expanded', String(!expanded));
+            trigger.querySelector('svg')?.classList.toggle('rotate-180', !expanded);
         }
 
         function renderSectionsGrid(sections, prevSections, monthlyIncome, isAll) {
@@ -775,9 +868,7 @@ function getChartTheme() {
                             <i data-lucide="folder-plus" class="w-6 h-6"></i>
                         </div>
                         <h3 class="font-display font-bold text-base text-slate-900">No Custom Expense Categories Yet</h3>
-                        <p class="text-xs text-slate-500 max-w-md mx-auto mt-1 mb-4">
-                            Create custom categories like Groceries, Health, Appliances, Entertainment, or Clothes and set what % of your monthly income you plan to spend in each.
-                        </p>
+
                         ${!isAll ? `<button onclick="openModal('modal-new-section')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition cursor-pointer">+ Create Your First Category</button>` : ''}
                     </div>
                 `;
@@ -785,7 +876,7 @@ function getChartTheme() {
                 return;
             }
 
-            grid.innerHTML = sections.map(sec => {
+            grid.innerHTML = sections.map((sec, sectionIndex) => {
                 const secSpent = sec.items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
                 const baseIncome = isAll ? (Number(sec.accountIncome) || 0) : monthlyIncome;
                 const allocPct = Number(sec.allocPercent) || 0;
@@ -809,15 +900,15 @@ function getChartTheme() {
                 if (isExceeded) {
                     cardContainerClass = 'bg-red-50/90 border-red-500 ring-2 ring-red-400/50 shadow-md';
                     progressBarColor = 'bg-red-600';
-                    thresholdBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-extrabold text-red-700 bg-red-100 border border-red-300 px-2.5 py-0.5 rounded-full">EXCEEDED by ${formatINR(secSpent - targetCap)} (${usagePct}%)</span>`;
+                    thresholdBadge = `<span class="text-[11px] font-extrabold text-red-700 bg-red-100 border border-red-300 px-2.5 py-0.5 rounded-full">${usagePct}% used</span>`;
                 } else if (isNearlyReached) {
                     cardContainerClass = 'bg-orange-50/90 border-orange-400 ring-2 ring-orange-300/60 shadow-md';
                     progressBarColor = 'bg-orange-500';
-                    thresholdBadge = `<span class="inline-flex items-center gap-1 text-[11px] font-extrabold text-orange-800 bg-orange-100 border border-orange-300 px-2.5 py-0.5 rounded-full">NEAR LIMIT (${usagePct}% used)</span>`;
+                    thresholdBadge = `<span class="text-[11px] font-extrabold text-orange-800 bg-orange-100 border border-orange-300 px-2.5 py-0.5 rounded-full">${usagePct}% used</span>`;
                 } else if (targetCap > 0) {
-                    thresholdBadge = `<span class="text-[11px] font-semibold text-slate-600">${formatINR(targetCap - secSpent)} left of ${formatINR(targetCap)} (${allocPct}%)</span>`;
+                    thresholdBadge = `<span class="text-[11px] font-semibold text-slate-600">${usagePct}% used</span>`;
                 } else {
-                    thresholdBadge = `<span class="text-[11px] font-medium text-slate-400">0% income limit set</span>`;
+                    thresholdBadge = `<span class="text-[11px] font-medium text-slate-400">No target set</span>`;
                 }
 
                 // Month-over-Month variance pill
@@ -858,49 +949,44 @@ function getChartTheme() {
 
                 return `
                     <div class="rounded-2xl border p-5 flex flex-col justify-between transition-all duration-200 ${cardContainerClass}">
-                        <div>
-                            <!-- Category Header -->
-                            <div class="flex items-start justify-between gap-2 mb-3">
-                                <div class="flex items-center gap-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <button type="button" onclick="toggleCollapsible('expense-category-content-${sectionIndex}', this)" aria-expanded="false" aria-controls="expense-category-content-${sectionIndex}" class="flex min-w-0 flex-1 items-start gap-2.5 text-left cursor-pointer">
                                     <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color: ${sec.color || '#6366f1'}"></span>
-                                    <div>
+                                    <div class="min-w-0 flex-1">
                                         <h3 class="font-display font-bold text-base text-slate-900 flex items-center gap-2 flex-wrap">
                                             <span>${sec.name}</span>
                                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-900/5 text-slate-700">${allocPct}% cap</span>
-                                            ${isAll && sec.accountName ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white text-slate-600 border border-slate-200">${sec.accountName}</span>` : ''}
                                         </h3>
+                                        <div class="flex items-center gap-2 flex-wrap mt-1.5">
+                                            <span class="font-display font-extrabold text-base text-slate-900">${formatINR(secSpent)}</span>
+                                            ${thresholdBadge}
+                                        </div>
                                     </div>
-                                </div>
-                                <div class="flex items-center gap-1.5">
+                                    <i data-lucide="chevron-down" class="w-4 h-4 mt-1 shrink-0 text-slate-500 transition-transform"></i>
+                            </button>
+                            <div class="flex items-center gap-1.5 shrink-0">
                                     ${momTag}
                                     ${!isAll ? `
                                         <button onclick="deleteSection('${sec.id}')" title="Delete Category" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-white/70 transition cursor-pointer">
                                             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                                         </button>
                                     ` : ''}
-                                </div>
                             </div>
+                        </div>
 
-                            <!-- Spend vs Planned % Target Progress -->
+                        <div id="expense-category-content-${sectionIndex}" class="hidden">
                             <div class="mb-4">
-                                <div class="flex items-baseline justify-between gap-2 flex-wrap mb-1.5">
-                                    <span class="font-display font-extrabold text-xl text-slate-900">${formatINR(secSpent)}</span>
-                                    ${thresholdBadge}
-                                </div>
                                 ${targetCap > 0 ? `
-                                    <div class="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden">
+                                    <div class="w-full h-2.5 mt-4 bg-slate-200/80 rounded-full overflow-hidden">
                                         <div class="${progressBarColor} h-full rounded-full transition-all duration-300" style="width: ${barWidthPct}%"></div>
                                     </div>
                                 ` : ''}
                             </div>
 
                             <!-- Expense Items List -->
-                            <div class="divide-y divide-slate-200/60 max-h-56 overflow-y-auto custom-scrollbar border-t border-slate-200/60 pt-1">
+                            <div class="divide-y divide-slate-200/60 border-t border-slate-200/60 pt-1">
                                 ${itemsHtml}
                             </div>
-                        </div>
-
-                        <!-- Add Item Footer Button -->
                         ${!isAll ? `
                             <div class="pt-3 mt-3 border-t border-slate-200/60">
                                 <button onclick="openAddExpenseModal('${sec.id}')" class="w-full py-2 px-3 rounded-xl bg-white/90 hover:bg-indigo-600 text-slate-800 hover:text-white text-xs font-semibold flex items-center justify-center gap-1.5 border border-slate-200 hover:border-indigo-600 shadow-2xs transition cursor-pointer">
@@ -908,6 +994,7 @@ function getChartTheme() {
                                 </button>
                             </div>
                         ` : ''}
+                        </div>
                     </div>
                 `;
             }).join('');
@@ -918,7 +1005,7 @@ function getChartTheme() {
         // -------------------- EXPANDED ANALYTICS FUNCTIONS --------------------
         function renderSmartInsights(currentData, totalSpent, totalRecurringSpent, largestExpense, dailyBurnRate, projectedMonthEnd) {
             const container = document.getElementById('smart-insights-grid');
-            const income = Number(currentData.income) || 0;
+            const income = getBudgetIncome(currentData);
 
             let topSection = null;
             let topAmount = 0;
@@ -1245,7 +1332,7 @@ function getChartTheme() {
                 const data = isAll
                     ? getAggregatedBudgetForMonth(m)
                     : getBudgetForAccountAndMonth(appState.selectedAccountId, m);
-                const inc = Number(data.income) || 0;
+                const inc = getBudgetIncome(data);
                 const sp = data.sections.reduce((s, sec) => s + sec.items.reduce((a, i) => a + (Number(i.amount) || 0), 0), 0);
                 incomeSeries.push(inc);
                 spentSeries.push(sp);
@@ -1329,7 +1416,7 @@ function getChartTheme() {
 
             document.getElementById('alloc-modal-subtitle').textContent =
                 `${acc.name} • ${formatMonthLabel(ym)} — Set target % of income per category (inherits previous month's settings by default).`;
-            document.getElementById('alloc-modal-income').textContent = formatINR(b.income);
+            document.getElementById('alloc-modal-income').textContent = formatINR(getBudgetIncome(b));
 
             renderAllocationModalRows(b);
             openModal('modal-allocation-settings');
@@ -1337,7 +1424,7 @@ function getChartTheme() {
 
         function renderAllocationModalRows(budgetObj) {
             const container = document.getElementById('alloc-rows-container');
-            const income = Number(budgetObj.income) || 0;
+            const income = getBudgetIncome(budgetObj);
 
             if (budgetObj.sections.length === 0) {
                 container.innerHTML = `
@@ -1466,7 +1553,7 @@ function getChartTheme() {
             if (appState.selectedAccountId === 'ALL') return;
             const b = getBudgetForAccountAndMonth(appState.selectedAccountId, appState.selectedMonth);
             const acc = appState.accounts.find(a => a.id === appState.selectedAccountId);
-            document.getElementById('edit-income-label').textContent = `${acc.name} — ${formatMonthLabel(appState.selectedMonth)} Income (₹)`;
+            document.getElementById('edit-income-label').textContent = `${acc.name} — ${formatMonthLabel(appState.selectedMonth)} Regular Monthly Income (₹)`;
             document.getElementById('edit-income-input').value = b.income;
             openModal('modal-edit-income');
         }
@@ -1479,7 +1566,115 @@ function getChartTheme() {
             saveState();
             closeModal('modal-edit-income');
             renderDashboard();
-            showToast(`Updated monthly income to ${formatINR(val)}`);
+            showToast(`Updated regular monthly income to ${formatINR(val)}`);
+        }
+
+        function openAddIncomeModal() {
+            if (appState.selectedAccountId === 'ALL') return;
+            editingIncomeEntry = null;
+            document.getElementById('income-entry-modal-title').textContent = 'Add Additional Income';
+            document.getElementById('income-entry-submit').textContent = 'Save Income';
+            const today = new Date().toISOString().slice(0, 10);
+            const defaultDate = appState.selectedMonth === getSystemCurrentMonth()
+                ? today
+                : `${appState.selectedMonth}-01`;
+            document.getElementById('income-entry-source').value = '';
+            document.getElementById('income-entry-amount').value = '';
+            document.getElementById('income-entry-date').value = defaultDate;
+            document.getElementById('income-entry-date').max = today;
+            document.getElementById('income-entry-note').value = '';
+            openModal('modal-add-income');
+        }
+
+        function openEditIncomeEntryModal(accountId, month, entryId) {
+            const budget = getBudgetForAccountAndMonth(accountId, month);
+            const entry = (budget.incomeEntries || []).find(item => item.id === entryId);
+            if (!entry) {
+                showToast('Could not find that additional income entry.', 'error');
+                return;
+            }
+
+            editingIncomeEntry = { accountId, month, id: entryId };
+            document.getElementById('income-entry-modal-title').textContent = 'Edit Additional Income';
+            document.getElementById('income-entry-submit').textContent = 'Save Changes';
+            document.getElementById('income-entry-source').value = entry.source;
+            document.getElementById('income-entry-amount').value = entry.amount;
+            document.getElementById('income-entry-date').value = entry.date;
+            document.getElementById('income-entry-date').max = new Date().toISOString().slice(0, 10);
+            document.getElementById('income-entry-note').value = entry.note || '';
+            openModal('modal-add-income');
+        }
+
+        function handleAddIncome(e) {
+            e.preventDefault();
+            const targetAccountId = editingIncomeEntry?.accountId || appState.selectedAccountId;
+            if (targetAccountId === 'ALL') return;
+
+            const source = document.getElementById('income-entry-source').value.trim();
+            const amount = Number(document.getElementById('income-entry-amount').value);
+            const date = document.getElementById('income-entry-date').value;
+            const note = document.getElementById('income-entry-note').value.trim();
+            const today = new Date().toISOString().slice(0, 10);
+            const month = date.slice(0, 7);
+            if (!source || !Number.isFinite(amount) || amount <= 0 || !date
+                || date > today || !getAvailableMonthsList().includes(month)) {
+                showToast('Enter a valid source, positive amount, and date in a tracked month.', 'error');
+                return;
+            }
+
+            const updatedEntry = {
+                id: editingIncomeEntry?.id || `income_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+                source,
+                amount,
+                date,
+                note
+            };
+            if (editingIncomeEntry) {
+                const oldBudget = getBudgetForAccountAndMonth(editingIncomeEntry.accountId, editingIncomeEntry.month);
+                oldBudget.incomeEntries = Array.isArray(oldBudget.incomeEntries) ? oldBudget.incomeEntries : [];
+                const oldIndex = oldBudget.incomeEntries.findIndex(entry => entry.id === editingIncomeEntry.id);
+                if (oldIndex === -1) {
+                    showToast('Could not find that additional income entry.', 'error');
+                    return;
+                }
+                if (editingIncomeEntry.month === month) {
+                    oldBudget.incomeEntries[oldIndex] = updatedEntry;
+                } else {
+                    oldBudget.incomeEntries.splice(oldIndex, 1);
+                    const newBudget = getBudgetForAccountAndMonth(targetAccountId, month);
+                    newBudget.incomeEntries = Array.isArray(newBudget.incomeEntries) ? newBudget.incomeEntries : [];
+                    newBudget.incomeEntries.push(updatedEntry);
+                }
+            } else {
+                const budget = getBudgetForAccountAndMonth(targetAccountId, month);
+                budget.incomeEntries = Array.isArray(budget.incomeEntries) ? budget.incomeEntries : [];
+                budget.incomeEntries.push(updatedEntry);
+            }
+
+            const wasEditing = Boolean(editingIncomeEntry);
+            editingIncomeEntry = null;
+            saveState();
+            closeModal('modal-add-income');
+            renderDashboard();
+            showToast(wasEditing
+                ? `Updated additional income from ${source}.`
+                : `Added ${formatINR(amount)} income from ${source}.`);
+        }
+
+        function deleteIncomeEntry(accountId, month, entryId) {
+            customConfirm('Delete Additional Income?', 'This income entry will be removed from the selected month.', () => {
+                const budget = getBudgetForAccountAndMonth(accountId, month);
+                const entries = Array.isArray(budget.incomeEntries) ? budget.incomeEntries : [];
+                const remainingEntries = entries.filter(entry => entry.id !== entryId);
+                if (remainingEntries.length === entries.length) {
+                    showToast('Could not find that additional income entry.', 'error');
+                    return;
+                }
+                budget.incomeEntries = remainingEntries;
+                saveState();
+                renderDashboard();
+                showToast('Additional income removed.');
+            });
         }
 
         function copyRecurringFromPreviousMonth() {
@@ -1565,6 +1760,8 @@ function getChartTheme() {
         function deleteSection(sectionId) {
             customConfirm('Delete Expense Category?', 'This will remove the category and all expenses inside it for this month.', () => {
                 const b = getBudgetForAccountAndMonth(appState.selectedAccountId, appState.selectedMonth);
+                const section = b.sections.find(s => s.id === sectionId);
+                section?.items.forEach(item => syncGoalContribution(item, null));
                 b.sections = b.sections.filter(s => s.id !== sectionId);
                 saveState();
                 renderDashboard();
@@ -1601,6 +1798,30 @@ function getChartTheme() {
             openModal('modal-expense-item');
         }
 
+        function syncGoalContribution(expense, nextAmount) {
+            if (!expense.goalContributionId || !expense.goalAccountId || !expense.goalId) return;
+
+            const goalSections = appState.goalSections[expense.goalAccountId] || [];
+            const goal = goalSections
+                .flatMap(section => section.items)
+                .find(item => item.id === expense.goalId);
+            if (!goal || !Array.isArray(goal.history)) return;
+
+            const historyIndex = goal.history.findIndex(entry => entry.transactionId === expense.goalContributionId);
+            if (historyIndex === -1) return;
+
+            const historyEntry = goal.history[historyIndex];
+            if (nextAmount === null) {
+                goal.savedAmount = Math.max(0, (Number(goal.savedAmount) || 0) - (Number(historyEntry.amount) || 0));
+                goal.history.splice(historyIndex, 1);
+                return;
+            }
+
+            const amountDelta = nextAmount - (Number(historyEntry.amount) || 0);
+            goal.savedAmount = Math.max(0, (Number(goal.savedAmount) || 0) + amountDelta);
+            historyEntry.amount = nextAmount;
+        }
+
         function handleSaveExpenseItem(e) {
             e.preventDefault();
             const sectionId = document.getElementById('expense-section-id').value;
@@ -1618,7 +1839,9 @@ function getChartTheme() {
             if (itemId) {
                 const idx = sec.items.findIndex(i => i.id === itemId);
                 if (idx !== -1) {
-                    sec.items[idx] = { id: itemId, name, amount, date, recurring, taxDeductible };
+                    const existingItem = sec.items[idx];
+                    syncGoalContribution(existingItem, amount);
+                    sec.items[idx] = { ...existingItem, id: itemId, name, amount, date, recurring, taxDeductible };
                 }
             } else {
                 sec.items.push({
@@ -1641,6 +1864,8 @@ function getChartTheme() {
             const b = getBudgetForAccountAndMonth(appState.selectedAccountId, appState.selectedMonth);
             const sec = b.sections.find(s => s.id === sectionId);
             if (!sec) return;
+            const item = sec.items.find(entry => entry.id === itemId);
+            if (item) syncGoalContribution(item, null);
             sec.items = sec.items.filter(i => i.id !== itemId);
             saveState();
             renderDashboard();
@@ -1652,7 +1877,7 @@ function getChartTheme() {
             const targetAccId = isAll ? appState.accounts[0].id : appState.selectedAccountId;
             const b = getBudgetForAccountAndMonth(targetAccId, appState.selectedMonth);
             const spent = b.sections.reduce((sum, s) => sum + s.items.reduce((a, i) => a + Number(i.amount), 0), 0);
-            const surplus = Math.max(0, (Number(b.income) || 0) - spent);
+            const surplus = Math.max(0, getBudgetIncome(b) - spent);
 
             const gSecs = appState.goalSections[targetAccId] || [];
             const activeGoals = [];
@@ -1686,17 +1911,21 @@ function getChartTheme() {
             const amount = Number(document.getElementById('sweep-amount-input').value) || 0;
             if (amount <= 0) return;
 
+            const budget = getBudgetForAccountAndMonth(accId, appState.selectedMonth);
+            const spent = budget.sections.reduce((sum, section) => (
+                sum + section.items.reduce((total, item) => total + (Number(item.amount) || 0), 0)
+            ), 0);
+            const availableSurplus = Math.max(0, getBudgetIncome(budget) - spent);
+            if (amount > availableSurplus) {
+                showToast(`Amount exceeds the available surplus of ${formatINR(availableSurplus)}.`, 'error');
+                return;
+            }
+
             const gSecs = appState.goalSections[accId] || [];
             for (const gs of gSecs) {
                 const goal = gs.items.find(g => g.id === goalId);
                 if (goal) {
-                    goal.savedAmount += amount;
-                    goal.history = goal.history || [];
-                    goal.history.push({
-                        date: new Date().toISOString().slice(0, 10),
-                        amount,
-                        note: `Swept from ${formatMonthLabel(appState.selectedMonth)} surplus`
-                    });
+                    recordGoalContribution(accId, goal, amount, `Swept from ${formatMonthLabel(appState.selectedMonth)} surplus`);
                     saveState();
                     closeModal('modal-sweep-surplus');
                     renderAll();
@@ -1712,11 +1941,14 @@ function getChartTheme() {
             const data = isAll ? getAggregatedBudgetForMonth(ym) : getBudgetForAccountAndMonth(appState.selectedAccountId, ym);
             const accName = isAll ? 'All_Accounts' : (appState.accounts.find(a => a.id === appState.selectedAccountId)?.name || 'Account');
 
-            let csv = 'Month,Account,Category,Allocated_Pct,Bucket,Item,Amount_INR,Date,Recurring,Tax_Deductible\n';
+            let csv = 'Month,Account,Record_Type,Category,Allocated_Pct,Bucket,Item,Amount_INR,Date,Recurring,Tax_Deductible,Details\n';
+            (data.incomeEntries || []).forEach(entry => {
+                csv += `"${ym}","${entry.accountName || accName}","Additional Income","Income",,"","${String(entry.source || '').replace(/"/g, '""')}",${Number(entry.amount) || 0},"${entry.date || ''}",,, "${String(entry.note || '').replace(/"/g, '""')}"\n`;
+            });
             data.sections.forEach(sec => {
                 sec.items.forEach(item => {
                     const rowAcc = sec.accountName || accName;
-                    csv += `"${ym}","${rowAcc}","${sec.name}",${sec.allocPercent || 0},"${sec.bucket || 'Wants'}","${item.name.replace(/"/g, '""')}",${item.amount},"${item.date || ''}",${item.recurring ? 'Yes' : 'No'},${item.taxDeductible ? 'Yes' : 'No'}\n`;
+                    csv += `"${ym}","${rowAcc}","Expense","${sec.name}",${sec.allocPercent || 0},"${sec.bucket || 'Wants'}","${item.name.replace(/"/g, '""')}",${item.amount},"${item.date || ''}",${item.recurring ? 'Yes' : 'No'},${item.taxDeductible ? 'Yes' : 'No'},""\n`;
                 });
             });
 
@@ -1753,9 +1985,6 @@ function getChartTheme() {
 
         function renderGoalsView() {
             const isAll = appState.selectedAccountId === 'ALL';
-            const acc = appState.accounts.find(a => a.id === appState.selectedAccountId);
-            document.getElementById('goals-account-label').textContent = isAll ? '🌐 All Accounts Combined' : (acc ? acc.name : '');
-
             const btnAddGSec = document.getElementById('btn-add-goal-section');
             const btnAddGItem = document.getElementById('btn-add-goal-item');
             if (isAll) {
@@ -1901,7 +2130,7 @@ function getChartTheme() {
                 return;
             }
 
-            container.innerHTML = goalSections.map(gs => {
+            container.innerHTML = goalSections.map((gs, sectionIndex) => {
                 const activeItems = gs.items.filter(i => !i.purchased);
                 const cardsHtml = activeItems.length === 0
                     ? `<div class="col-span-full py-6 text-center text-xs text-slate-400 bg-slate-50/70 rounded-2xl border border-dashed border-slate-200">No active wishlist items in "${gs.name}".</div>`
@@ -1992,16 +2221,16 @@ function getChartTheme() {
 
                 return `
                     <div class="space-y-3">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <button type="button" onclick="toggleCollapsible('goal-section-content-${sectionIndex}', this)" aria-expanded="false" aria-controls="goal-section-content-${sectionIndex}" class="flex min-w-0 items-center gap-2 text-left cursor-pointer">
                                 <h3 class="font-display font-bold text-lg text-slate-900">${gs.name}</h3>
-                                ${isAll && gs.accountName ? `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">${gs.accountName}</span>` : ''}
-                            </div>
+                                <i data-lucide="chevron-down" class="w-4 h-4 shrink-0 text-slate-500 transition-transform"></i>
+                            </button>
                             ${!isAll ? `
                                 <button onclick="deleteGoalSection('${gs.id}')" class="text-xs text-slate-400 hover:text-rose-600 font-medium cursor-pointer">Remove Section</button>
                             ` : ''}
                         </div>
-                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                        <div id="goal-section-content-${sectionIndex}" class="hidden grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                             ${cardsHtml}
                         </div>
                     </div>
@@ -2089,6 +2318,39 @@ function getChartTheme() {
             openModal('modal-new-goal-item');
         }
 
+        function recordGoalContribution(accountId, goal, amount, note) {
+            const budget = getBudgetForAccountAndMonth(accountId, appState.selectedMonth);
+            let goalsCategory = budget.sections.find(section => section.name.trim().toLowerCase() === 'goals');
+            if (!goalsCategory) {
+                goalsCategory = {
+                    id: `sec_goals_${accountId}`,
+                    name: 'Goals',
+                    allocPercent: 0,
+                    bucket: 'Savings',
+                    color: '#10b981',
+                    items: []
+                };
+                budget.sections.push(goalsCategory);
+            }
+
+            const transactionId = `goal_contribution_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            const date = new Date().toISOString().slice(0, 10);
+            goal.savedAmount = (Number(goal.savedAmount) || 0) + amount;
+            goal.history = Array.isArray(goal.history) ? goal.history : [];
+            goal.history.push({ transactionId, date, amount, note });
+            goalsCategory.items.push({
+                id: transactionId,
+                name: goal.name,
+                amount,
+                date,
+                recurring: false,
+                taxDeductible: false,
+                goalContributionId: transactionId,
+                goalAccountId: accountId,
+                goalId: goal.id
+            });
+        }
+
         function handleCreateGoalItem(e) {
             e.preventDefault();
             const sectionId = document.getElementById('goal-item-section-select').value;
@@ -2103,26 +2365,21 @@ function getChartTheme() {
             const targetSec = secs.find(s => s.id === sectionId);
             if (!targetSec) return;
 
-            const history = [];
-            if (savedAmount > 0) {
-                history.push({
-                    date: new Date().toISOString().slice(0, 10),
-                    amount: savedAmount,
-                    note: 'Initial deposit'
-                });
-            }
-
-            targetSec.items.push({
+            const goal = {
                 id: 'g_' + Date.now(),
                 name,
                 link,
                 targetAmount,
-                savedAmount,
+                savedAmount: 0,
                 priority,
                 targetDate,
                 purchased: false,
-                history
-            });
+                history: []
+            };
+            targetSec.items.push(goal);
+            if (savedAmount > 0) {
+                recordGoalContribution(appState.selectedAccountId, goal, savedAmount, 'Initial contribution');
+            }
 
             saveState();
             closeModal('modal-new-goal-item');
@@ -2141,13 +2398,7 @@ function getChartTheme() {
             const goal = sec ? sec.items.find(g => g.id === goalId) : null;
             if (!goal) return;
 
-            goal.savedAmount += amount;
-            goal.history = goal.history || [];
-            goal.history.push({
-                date: new Date().toISOString().slice(0, 10),
-                amount,
-                note: 'Progressive contribution'
-            });
+            recordGoalContribution(accountId, goal, amount, 'Progressive contribution');
 
             saveState();
             renderAll();
@@ -2208,6 +2459,7 @@ function getChartTheme() {
         // -------------------- BOOTSTRAP --------------------
         export async function startApp() {
             initializeTheme();
+            document.getElementById('analytics-toggle').addEventListener('click', toggleAnalytics);
             const updateChartTheme = () => {
                 const theme = getChartTheme();
                 Chart.defaults.color = theme.text;
@@ -2236,6 +2488,7 @@ Object.assign(window, {
     createIcons,
     customConfirm,
     deleteExpenseItem,
+    deleteIncomeEntry,
     deleteGoalItem,
     deleteGoalSection,
     deleteSection,
@@ -2250,6 +2503,7 @@ Object.assign(window, {
     getPreviousMonthKey,
     getSystemCurrentMonth,
     handleAccountChange,
+    handleAddIncome,
     handleAddGoalContribution,
     handleAllocationInputLive,
     handleCreateAccount,
@@ -2265,7 +2519,9 @@ Object.assign(window, {
     handleUpdateIncome,
     markGoalPurchased,
     offsetMonthKey,
+    openEditIncomeEntryModal,
     openAddExpenseModal,
+    openAddIncomeModal,
     openAddGoalModal,
     openAllocationSettingsModal,
     openEditExpenseModal,
@@ -2293,5 +2549,6 @@ Object.assign(window, {
     showAuthScreen,
     showToast,
     switchView,
+    toggleCollapsible,
     updateAllocationLiveSummary
 });

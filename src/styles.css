@@ -3,8 +3,10 @@
 @tailwind utilities;
 
 body {
+            min-height: 100vh;
             background-color: #f8fafc;
             color: #0f172a;
+            -webkit-overflow-scrolling: touch;
         }
         .glass-card {
             background: #ffffff;

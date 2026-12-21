@@ -46,7 +46,9 @@ authenticated MongoDB user:
   preferences.
 - `accounts`: separate income accounts with their display order and defaults.
 - `budgets`: one document per account/month, including income, categories,
-  allocation percentages, and itemized expenses.
+  dated supplemental-income entries, allocation percentages, and itemized
+  expenses. Goal contributions are linked to expense items in the `Goals`
+  category so they reduce the same month's surplus and appear in statements.
 - `goal_sections`: goal sections and progressive contributions per account.
 
 Passwords are hashed with bcrypt. Auth sessions use a signed, seven-day
